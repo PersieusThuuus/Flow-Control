@@ -1,20 +1,3 @@
-# =============================================================================
-# FlowControl — Continuous Integration
-#
-# Honest scope: this delivery contains NO automated test suite (delivery-
-# environment policy — see docs/LIMITATIONS.md and docs/DEVLOG.md). CI therefore
-# verifies what can be verified automatically:
-#   1. ESLint            (bun run lint)
-#   2. TypeScript        (bunx tsc --noEmit — the authoritative typecheck,
-#                         since next.config.ts sets typescript.ignoreBuildErrors)
-#   3. Prisma client     (bun run db:generate)
-#   4. Production build  (bun run build, with a throwaway DATABASE_URL)
-#
-# Verification of business behavior is performed by scripted end-to-end
-# browser verification of critical paths (login, RBAC, approval chain, SoD
-# block, audit chain) — see docs/DEVLOG.md Phase 4-6.
-# =============================================================================
-
 name: CI
 
 on:
@@ -87,3 +70,14 @@ jobs:
   #       env:
   #         DATABASE_URL: "file:./ci-test.db"
   #         SESSION_SECRET: "ci-only-placeholder-secret-0123456789abcdef"
+
+  analytics:
+    name: Python analytics tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r analytics/requirements.txt
+      - run: python -m pytest analytics/tests -q

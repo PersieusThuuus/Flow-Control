@@ -17,6 +17,7 @@ export type ViewKey =
   | 'notifications'
   | 'delegations'
   | 'audit'
+  | 'analytics'
   | 'reports'
   | 'admin'
 

@@ -424,3 +424,37 @@ export type MonitorSummaryDTO = {
   repeatedRejections: number
   exceptionsCreated: number
 }
+
+// ---- Control analytics (produced by analytics/, Python) ----
+
+export type AnalyticsFindingDTO = {
+  id: string
+  testCode: string
+  severity: 'HIGH' | 'MEDIUM' | 'LOW'
+  score: number
+  message: string
+  documentId: string | null
+  reference: string | null
+  amount: number | null
+  groupKey: string | null
+  detail: Record<string, unknown>
+}
+
+export type BenfordRow = { digit: number; count: number; actual: number; expected: number; z: number }
+export type BenfordTable = { digits: number; n: number; mad: number; chi2: number; dof: number; conformity: string; rows: BenfordRow[] }
+
+export type AnalyticsDTO = {
+  runId: string
+  startedAt: string
+  durationMs: number | null
+  population: number
+  workpaper: string | null
+  summary: {
+    population: { documents: number; amount: number; from: number | null; to: number | null }
+    benford: { firstDigit: BenfordTable; firstTwoDigits: BenfordTable }
+    thresholdBands: { category: string; threshold: number; stage: string; below: number; above: number; ratio: number | null }[]
+    auditChain: { valid: boolean; events: number; latestHash: string | null; clockRegressions: number }
+    tests: { code: string; title: string; severity: string; why: string; engine: 'sql' | 'python'; source: string; findings: number; ms: number | null }[]
+  } | null
+  findings: AnalyticsFindingDTO[]
+}

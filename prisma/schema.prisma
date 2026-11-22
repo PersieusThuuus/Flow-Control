@@ -384,3 +384,38 @@ model ControlException {
   @@index([resolvedAt])
   @@index([documentId])
 }
+
+// -----------------------------------------------------------------------------
+// Control analytics (written by the Python module in analytics/, read by the app)
+// -----------------------------------------------------------------------------
+
+model AnalyticsRun {
+  id            String    @id
+  startedAt     DateTime
+  finishedAt    DateTime?
+  status        String // OK | FAILED
+  population    Int // documents in scope
+  summary       String? // JSON: Benford tables, audit chain check, per-test counts
+  workpaperPath String? // Excel workpaper produced by the run, relative to analytics/out
+  findings      AnalyticsFinding[]
+
+  @@index([startedAt])
+}
+
+model AnalyticsFinding {
+  id         String       @id
+  runId      String
+  run        AnalyticsRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  testCode   String
+  severity   String
+  score      Float
+  message    String
+  documentId String?
+  reference  String?
+  amount     BigInt?
+  groupKey   String?
+  detail     String? // JSON
+
+  @@index([runId, testCode])
+  @@index([documentId])
+}

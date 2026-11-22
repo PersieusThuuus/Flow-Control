@@ -43,6 +43,7 @@ import {
   Menu,
   Workflow,
   AlertTriangle,
+  Sigma,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -55,6 +56,7 @@ const NAV: { key: ViewKey; label: string; icon: React.ComponentType<{ className?
   { key: 'delegations', label: 'Delegations', icon: UserCog, roles: ['SUPER_ADMIN', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR'] },
   { key: 'notifications', label: 'Notifications', icon: Bell, roles: ['SUPER_ADMIN', 'PURCHASING', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR', 'INTERNAL_AUDITOR'] },
   { key: 'audit', label: 'Internal Audit', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INTERNAL_AUDITOR'] },
+  { key: 'analytics', label: 'Control Analytics', icon: Sigma, roles: ['SUPER_ADMIN', 'INTERNAL_AUDITOR'] },
   { key: 'reports', label: 'Reports', icon: BarChart3, roles: ['SUPER_ADMIN', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR', 'INTERNAL_AUDITOR'] },
   { key: 'admin', label: 'Administration', icon: Settings, roles: ['SUPER_ADMIN'] },
 ]
@@ -72,6 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Delegations: 'Délégations',
     Notifications: 'Notifications',
     'Internal Audit': 'Audit interne',
+    'Control Analytics': 'Contrôles analytiques',
     Reports: 'Rapports',
     Administration: 'Administration',
   } : {}

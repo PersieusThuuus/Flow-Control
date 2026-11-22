@@ -73,6 +73,9 @@ export const AUDIT_ACTIONS = [
   // Audit
   'AUDIT_EXPORTED',
   'AUDIT_CHAIN_VERIFIED',
+  // Written by the Python analytics module (analytics/)
+  'ANALYTICS_RUN',
+  'HISTORY_IMPORTED',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

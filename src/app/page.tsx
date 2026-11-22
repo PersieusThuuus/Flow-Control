@@ -21,6 +21,7 @@ import { ApprovalHistoryView } from '@/components/flowcontrol/approval-history-v
 import { NotificationsView } from '@/components/flowcontrol/notifications-view'
 import { DelegationsView } from '@/components/flowcontrol/delegations-view'
 import { AuditView } from '@/components/flowcontrol/audit-view'
+import { AnalyticsView } from '@/components/flowcontrol/analytics-view'
 import { ReportsView } from '@/components/flowcontrol/reports-view'
 import { AdminView } from '@/components/flowcontrol/admin-view'
 import { Workflow, Loader2 } from 'lucide-react'
@@ -34,6 +35,7 @@ const VIEWS: Record<ViewKey, React.ComponentType> = {
   notifications: NotificationsView,
   delegations: DelegationsView,
   audit: AuditView,
+  analytics: AnalyticsView,
   reports: ReportsView,
   admin: AdminView,
 }
