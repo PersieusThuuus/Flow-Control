@@ -1,21 +1,24 @@
 // ============================================================================
-// FlowControl — Application Shell
+// FlowControl — Application shell
 //
-// Single-route enterprise layout: role-aware sidebar navigation, top bar with
-// notification center and session menu, sticky footer. Navigation visibility
-// mirrors the server-side RBAC matrix; the server remains the enforcement
-// point (hidden UI is never a security control).
+// Single-route enterprise layout: a role-aware rail, a top bar carrying the
+// command palette and the notification centre, and the active view.
+//
+// Navigation visibility mirrors the server-side RBAC matrix. The server stays
+// the enforcement point — a hidden menu entry is not a security control.
 // ============================================================================
 
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTheme } from 'next-themes'
 import { api } from '@/lib/client/api'
-import { useLanguage } from '@/lib/client/language'
-import { useFlowControlStore, type ViewKey } from '@/lib/client/store'
-import { ROLE_LABELS } from '@/lib/client/format'
-import type { NotificationDTO, RoleKey } from '@/types/flowcontrol'
+import { useI18n } from '@/lib/client/language'
+import { translate } from '@/lib/client/i18n'
+import { ROLE_LABELS, timeAgo } from '@/lib/client/format'
+import { getLocale } from '@/lib/client/locale-store'
+import { useFlowControlStore } from '@/lib/client/store'
+import type { NotificationDTO } from '@/types/flowcontrol'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import {
@@ -27,58 +30,17 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import {
-  LayoutDashboard,
-  FileStack,
-  ClipboardCheck,
-  History,
-  Bell,
-  UserCog,
-  ShieldCheck,
-  BarChart3,
-  Settings,
-  LogOut,
-  Sun,
-  Moon,
-  Menu,
-  Workflow,
-  AlertTriangle,
-  Sigma,
-} from 'lucide-react'
+import { AlertTriangle, Bell, Check, LogOut, Menu, Moon, Search, Sun, Workflow } from 'lucide-react'
 import { toast } from 'sonner'
-
-// ---- Client-side mirror of the server permission matrix (visibility only) ----
-const NAV: { key: ViewKey; label: string; icon: React.ComponentType<{ className?: string }>; roles: RoleKey[] }[] = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['SUPER_ADMIN', 'PURCHASING', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR', 'INTERNAL_AUDITOR'] },
-  { key: 'my-requests', label: 'My Requests', icon: FileStack, roles: ['SUPER_ADMIN', 'PURCHASING', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR', 'INTERNAL_AUDITOR'] },
-  { key: 'approvals', label: 'Pending Approvals', icon: ClipboardCheck, roles: ['DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR'] },
-  { key: 'approval-history', label: 'My Decisions', icon: History, roles: ['DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR'] },
-  { key: 'delegations', label: 'Delegations', icon: UserCog, roles: ['SUPER_ADMIN', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR'] },
-  { key: 'notifications', label: 'Notifications', icon: Bell, roles: ['SUPER_ADMIN', 'PURCHASING', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR', 'INTERNAL_AUDITOR'] },
-  { key: 'audit', label: 'Internal Audit', icon: ShieldCheck, roles: ['SUPER_ADMIN', 'INTERNAL_AUDITOR'] },
-  { key: 'analytics', label: 'Control Analytics', icon: Sigma, roles: ['SUPER_ADMIN', 'INTERNAL_AUDITOR'] },
-  { key: 'reports', label: 'Reports', icon: BarChart3, roles: ['SUPER_ADMIN', 'DEPT_MANAGER', 'FIN_CONTROLLER', 'ACCOUNTANT', 'TREASURY', 'GENERAL_DIRECTOR', 'INTERNAL_AUDITOR'] },
-  { key: 'admin', label: 'Administration', icon: Settings, roles: ['SUPER_ADMIN'] },
-]
+import { navGroupsFor, navItem } from './navigation'
+import { CommandPalette } from './command-palette'
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, view, navigate, notifications, unreadCount, setNotifications } = useFlowControlStore()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const { theme, setTheme } = useTheme()
-  const { language, setLanguage } = useLanguage()
-  const labels: Record<string, string> = language === 'fr' ? {
-    Dashboard: 'Tableau de bord',
-    'My Requests': 'Mes demandes',
-    'Pending Approvals': 'Approbations en attente',
-    'My Decisions': 'Mes décisions',
-    Delegations: 'Délégations',
-    Notifications: 'Notifications',
-    'Internal Audit': 'Audit interne',
-    'Control Analytics': 'Contrôles analytiques',
-    Reports: 'Rapports',
-    Administration: 'Administration',
-  } : {}
-  const label = (value: string) => labels[value] ?? value
+  const { t, locale, setLocale } = useI18n()
 
   const pollNotifications = useCallback(async () => {
     try {
@@ -96,211 +58,336 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer)
   }, [user, pollNotifications])
 
+  // Ctrl/⌘+K anywhere. Suppressed while a text field has focus only for "/",
+  // which is why the palette is bound to a modifier instead.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const groups = useMemo(() => (user ? navGroupsFor(user.role) : []), [user])
+
   const logout = async () => {
     try {
       await api.post('/api/auth/logout')
     } catch {
-      // Ignore — cookie is cleared regardless.
+      // Ignore — the cookie is cleared regardless.
     }
     window.location.reload()
   }
 
-  const openLinkedNotification = (n: NotificationDTO) => {
-    if (n.link?.startsWith('document:')) {
-      navigate('request-detail', n.link.slice('document:'.length))
+  const openLinkedNotification = (notification: NotificationDTO) => {
+    if (notification.link?.startsWith('document:')) {
+      navigate('request-detail', notification.link.slice('document:'.length))
     } else {
       navigate('notifications')
     }
   }
 
   if (!user) return null
-  const nav = NAV.filter((n) => n.roles.includes(user.role))
 
-  const sidebarContent = (
+  const initials =
+    user.name
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || '?'
+
+  // The detail view is a child of the request list, so it borrows its title.
+  const activeItem = navItem(view)
+  const headingKey = activeItem?.labelKey ?? (view === 'request-detail' ? 'nav.myRequests' : 'nav.dashboard')
+
+  const rail = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2.5 px-4 py-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-          <Workflow className="h-5 w-5" />
+      <div className="flex items-center gap-2.5 px-4 py-4">
+        <div className="bg-sidebar-primary text-sidebar-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
+          <Workflow className="size-5" />
         </div>
-        <div>
-          <p className="text-sm font-semibold leading-tight text-sidebar-foreground">FlowControl</p>
-          <p className="text-[11px] leading-tight text-sidebar-foreground/70">Requests · approvals · audit</p>
+        <div className="min-w-0">
+          <p className="text-sidebar-foreground text-sm leading-tight font-semibold">FlowControl</p>
+          <p className="text-sidebar-foreground/60 truncate text-[11px] leading-tight">{t('shell.tagline')}</p>
         </div>
       </div>
-      <nav className="flex-1 space-y-1 px-3" aria-label="Main navigation">
-        {nav.map((item) => {
-          const Icon = item.icon
-          const active = view === item.key
-          return (
-            <button
-              key={item.key}
-              onClick={() => {
-                navigate(item.key)
-                setMobileOpen(false)
-              }}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                active
-                  ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-sidebar-primary'
-                  : 'text-sidebar-foreground/80 hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground [&_svg]:text-sidebar-foreground/70',
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{label(item.label)}</span>
-              {item.key === 'notifications' && unreadCount > 0 ? (
-                <span className="ml-auto rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              ) : null}
-            </button>
-          )
-        })}
+      <div className="fc-rail-divider mx-4" />
+
+      <nav className="fc-scroll flex-1 overflow-y-auto px-2.5 py-3" aria-label={t('shell.navigation')}>
+        {groups.map((group, groupIndex) => (
+          <div key={group.key} className={cn(groupIndex > 0 && 'mt-5')}>
+            <p className="text-sidebar-foreground/40 px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.09em] uppercase">
+              {t(group.labelKey)}
+            </p>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const Icon = item.icon
+                const active = view === item.key
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => {
+                      navigate(item.key)
+                      setMobileOpen(false)
+                    }}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'group relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors duration-150',
+                      active
+                        ? 'bg-sidebar-accent text-sidebar-accent-foreground font-medium'
+                        : 'text-sidebar-foreground/75 hover:bg-sidebar-accent/55 hover:text-sidebar-accent-foreground',
+                    )}
+                  >
+                    {/* Active marker: scales in rather than appearing, so moving
+                        between entries reads as the indicator travelling. */}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'bg-sidebar-primary absolute inset-y-1.5 left-0 w-[2.5px] origin-center rounded-full transition-transform duration-200',
+                        active ? 'scale-y-100' : 'scale-y-0',
+                      )}
+                    />
+                    <Icon
+                      className={cn(
+                        'size-4 shrink-0 transition-colors',
+                        active ? 'text-sidebar-primary' : 'text-sidebar-foreground/55 group-hover:text-sidebar-foreground',
+                      )}
+                    />
+                    <span className="truncate">{t(item.labelKey)}</span>
+                    {item.key === 'notifications' && unreadCount > 0 ? (
+                      <span className="bg-sidebar-primary text-sidebar-primary-foreground ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums">
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
-      <div className="border-t border-sidebar-border px-4 py-3">
-        <p className="text-[11px] leading-relaxed text-sidebar-foreground/70">
-          Signed in as
-          <span className="block truncate font-medium text-sidebar-foreground">{user.name}</span>
-          <span className="block truncate">{ROLE_LABELS[user.role]}</span>
+
+      <div className="border-sidebar-border border-t px-4 py-3">
+        <p className="text-sidebar-foreground/45 text-[10px] font-semibold tracking-[0.09em] uppercase">
+          {t('shell.signedInAs')}
         </p>
+        <p className="text-sidebar-foreground mt-1 truncate text-sm font-medium">{user.name}</p>
+        <p className="text-sidebar-foreground/60 truncate text-xs">{ROLE_LABELS[user.role]}</p>
       </div>
     </div>
   )
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="bg-background flex min-h-screen flex-col">
       <div className="flex flex-1">
-        {/* Desktop sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:block">
-          {sidebarContent}
+        <aside className="bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 hidden h-screen w-60 shrink-0 border-r lg:block">
+          {rail}
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Top bar */}
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:px-5">
-            {/* Mobile menu */}
+          <header className="bg-background/85 supports-[backdrop-filter]:bg-background/70 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur sm:px-5">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation menu">
-                  <Menu className="h-5 w-5" />
+                <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t('shell.openMenu')}>
+                  <Menu className="size-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-64 bg-sidebar p-0 text-sidebar-foreground">
-                <SheetTitle className="sr-only">Navigation</SheetTitle>
-                {sidebarContent}
+              <SheetContent side="left" className="bg-sidebar text-sidebar-foreground w-64 p-0">
+                <SheetTitle className="sr-only">{t('shell.navigation')}</SheetTitle>
+                {rail}
               </SheetContent>
             </Sheet>
 
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {label(nav.find((n) => n.key === view)?.label ?? 'FlowControl')}
-              </p>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {activeItem ? <activeItem.icon className="text-muted-foreground hidden size-4 shrink-0 sm:block" /> : null}
+              <p className="truncate text-sm font-medium">{t(headingKey)}</p>
             </div>
 
-            <div className="flex items-center rounded-md border border-border bg-card p-0.5" aria-label="Language">
-              <button type="button" onClick={() => setLanguage('fr')} className={cn('rounded px-2 py-1 text-[11px] font-semibold', language === 'fr' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>FR</button>
-              <button type="button" onClick={() => setLanguage('en')} className={cn('rounded px-2 py-1 text-[11px] font-semibold', language === 'en' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>EN</button>
-            </div>
+            {/* The palette is the primary way around the app, so it gets a real
+                affordance in the bar rather than only a hidden shortcut. */}
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="text-muted-foreground hover:border-ring/50 hover:text-foreground bg-card hidden h-8 items-center gap-2 rounded-md border px-2.5 text-xs transition-colors sm:flex"
+            >
+              <Search className="size-3.5" aria-hidden />
+              <span>{t('shell.commandHint')}</span>
+              <kbd className="bg-muted ml-2 rounded border px-1.5 py-0.5 font-sans text-[10px] font-medium">
+                Ctrl K
+              </kbd>
+            </button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="sm:hidden"
+              aria-label={t('common.search')}
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Search className="size-[18px]" />
+            </Button>
 
-            {/* Notifications */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
-                  <Bell className="h-5 w-5" />
+                <Button variant="ghost" size="icon" className="relative" aria-label={t('nav.notifications')}>
+                  <Bell className="size-[18px]" />
                   {unreadCount > 0 ? (
-                    <span className="absolute right-1.5 top-1.5 flex h-2 w-2 rounded-full bg-red-500" aria-hidden />
+                    <span
+                      className="bg-destructive absolute top-1.5 right-1.5 size-2 rounded-full"
+                      aria-hidden
+                    />
                   ) : null}
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-80">
-                <DropdownMenuLabel className="flex items-center justify-between">
-                  <span>Notifications</span>
-                  <span className="text-xs font-normal text-muted-foreground">{unreadCount} unread</span>
+              <DropdownMenuContent align="end" className="w-80 p-0">
+                <DropdownMenuLabel className="flex items-center justify-between px-3 py-2.5">
+                  <span className="text-sm">{t('nav.notifications')}</span>
+                  <span className="text-muted-foreground text-xs font-normal">
+                    {t('shell.notifications.unreadCount', { count: unreadCount })}
+                  </span>
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <div className="max-h-80 overflow-y-auto fc-scroll">
+                <DropdownMenuSeparator className="my-0" />
+                <div className="fc-scroll max-h-80 overflow-y-auto py-1">
                   {notifications.length === 0 ? (
-                    <p className="px-3 py-6 text-center text-xs text-muted-foreground">No notifications yet.</p>
+                    <p className="text-muted-foreground px-3 py-8 text-center text-xs">
+                      {t('shell.notifications.empty')}
+                    </p>
                   ) : (
-                    notifications.slice(0, 8).map((n) => (
+                    notifications.slice(0, 8).map((notification) => (
                       <DropdownMenuItem
-                        key={n.id}
+                        key={notification.id}
                         className="flex cursor-pointer flex-col items-start gap-0.5 px-3 py-2"
-                        onClick={() => openLinkedNotification(n)}
+                        onClick={() => openLinkedNotification(notification)}
                       >
                         <span className="flex w-full items-center gap-1.5">
-                          {n.type === 'ALERT' ? <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" /> : null}
-                          <span className={cn('truncate text-xs', !n.isRead && 'font-semibold')}>{n.title}</span>
+                          {notification.type === 'ALERT' ? (
+                            <AlertTriangle className="text-warning size-3.5 shrink-0" aria-hidden />
+                          ) : null}
+                          <span className={cn('min-w-0 flex-1 truncate text-xs', !notification.isRead && 'font-semibold')}>
+                            {notification.title}
+                          </span>
+                          {notification.isRead ? (
+                            <Check className="text-muted-foreground/60 size-3 shrink-0" aria-hidden />
+                          ) : (
+                            <span className="bg-info size-1.5 shrink-0 rounded-full" aria-hidden />
+                          )}
                         </span>
-                        {n.body ? <span className="line-clamp-2 text-[11px] text-muted-foreground">{n.body}</span> : null}
+                        {notification.body ? (
+                          <span className="text-muted-foreground line-clamp-2 text-[11px]">{notification.body}</span>
+                        ) : null}
+                        <span className="text-muted-foreground/70 text-[10px]">{timeAgo(notification.createdAt)}</span>
                       </DropdownMenuItem>
                     ))
                   )}
                 </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer justify-center text-xs" onClick={() => navigate('notifications')}>
-                  View all notifications
+                <DropdownMenuSeparator className="my-0" />
+                <DropdownMenuItem
+                  className="cursor-pointer justify-center py-2 text-xs"
+                  onClick={() => navigate('notifications')}
+                >
+                  {t('shell.notifications.viewAll')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* User menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="flex items-center gap-2 px-2" aria-label="Account menu">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-                    {user.name
-                      .split(' ')
-                      .map((p) => p[0])
-                      .slice(0, 2)
-                      .join('') ?? '?'}
+                <Button variant="ghost" className="flex items-center gap-2 px-1.5" aria-label={t('shell.account')}>
+                  <span className="bg-primary/12 text-primary flex size-7 items-center justify-center rounded-full text-[11px] font-semibold">
+                    {initials}
                   </span>
                   <span className="hidden max-w-32 truncate text-sm md:inline">{user.name}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuLabel>
+                <DropdownMenuLabel className="font-normal">
                   <p className="text-sm font-medium">{user.name}</p>
-                  <p className="text-xs font-normal text-muted-foreground">{user.email}</p>
-                  <p className="mt-1 text-xs font-normal text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">{user.email}</p>
+                  <p className="text-muted-foreground mt-1 text-xs">
                     {ROLE_LABELS[user.role]}
                     {user.departmentName ? ` — ${user.departmentName}` : ''}
                   </p>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-                  {theme === 'dark' ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
-                  {language === 'fr' ? 'Changer le thème' : 'Toggle theme'}
+
+                <DropdownMenuLabel className="text-muted-foreground text-[10px] font-semibold tracking-[0.08em] uppercase">
+                  {t('common.language')}
+                </DropdownMenuLabel>
+                <div className="flex gap-1 px-2 pb-1.5">
+                  {(['fr', 'en'] as const).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setLocale(code)}
+                      aria-pressed={locale === code}
+                      className={cn(
+                        'flex-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors',
+                        locale === code
+                          ? 'border-primary/40 bg-primary/10 text-primary'
+                          : 'text-muted-foreground hover:bg-accent border-transparent',
+                      )}
+                    >
+                      {code === 'fr' ? 'Français' : 'English'}
+                    </button>
+                  ))}
+                </div>
+
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                >
+                  {theme === 'dark' ? <Sun className="mr-2 size-4" /> : <Moon className="mr-2 size-4" />}
+                  {theme === 'dark' ? t('common.theme.light') : t('common.theme.dark')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer text-red-600 focus:text-red-600" onClick={() => void logout()}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  {language === 'fr' ? 'Se déconnecter' : 'Sign out'}
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                  onClick={() => void logout()}
+                >
+                  <LogOut className="mr-2 size-4" />
+                  {t('common.signOut')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </header>
 
-          {/* Main content */}
           <main className="flex-1 px-3 py-5 sm:px-5 lg:px-7" aria-live="polite">
-            <div className="mx-auto w-full max-w-7xl">{children}</div>
+            {/* Keyed on the view so each screen mounts with its own entrance
+                instead of swapping in with a hard cut. */}
+            <div key={view} className="fc-view mx-auto w-full max-w-7xl">
+              {children}
+            </div>
           </main>
 
-          {/* Sticky footer: pushed down naturally when content overflows */}
-          <footer className="mt-auto border-t bg-background">
-            <div className="mx-auto flex w-full max-w-7xl flex-col gap-1 px-3 py-3 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-5 lg:px-7">
-              <p>FlowControl · request control</p>
-              <p>Internal use only. Approval actions are recorded.</p>
+          <footer className="mt-auto border-t">
+            <div className="text-muted-foreground mx-auto flex w-full max-w-7xl flex-col gap-1 px-3 py-3 text-[11px] sm:flex-row sm:items-center sm:justify-between sm:px-5 lg:px-7">
+              <p>{t('shell.footer.left')}</p>
+              <p>{t('shell.footer.right')}</p>
             </div>
           </footer>
         </div>
       </div>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} role={user.role} />
     </div>
   )
 }
 
-/** Helper used by views to surface API errors consistently. */
-export function toastError(error: unknown, fallback = 'The operation failed.') {
-  const message = error instanceof Error ? error.message : fallback
+/**
+ * Helper used by views to surface API errors consistently.
+ *
+ * Not a hook, so it reads the locale from the formatting module rather than
+ * from context.
+ */
+export function toastError(error: unknown, fallback?: string) {
+  const message =
+    error instanceof Error && error.message
+      ? error.message
+      : (fallback ?? translate(getLocale(), 'common.error.generic'))
   toast.error(message)
 }

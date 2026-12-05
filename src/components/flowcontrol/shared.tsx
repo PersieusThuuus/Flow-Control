@@ -2,6 +2,8 @@
 // FlowControl — Shared presentational primitives used by every view.
 // ============================================================================
 
+'use client'
+
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -15,52 +17,113 @@ import {
 import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useT } from '@/lib/client/language'
+import { CountUp, Reveal } from './motion'
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
+export type Tone = 'default' | 'success' | 'warning' | 'danger' | 'info'
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+  eyebrow,
+}: {
+  title: string
+  description?: string
+  actions?: React.ReactNode
+  /** Small label above the title — section or record reference. */
+  eyebrow?: string
+}) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0">
+        {eyebrow ? (
+          <p className="text-muted-foreground mb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            {eyebrow}
+          </p>
+        ) : null}
+        <h1 className="truncate text-[1.375rem] leading-tight font-semibold">{title}</h1>
+        {description ? <p className="text-muted-foreground mt-1.5 text-sm">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   )
 }
 
+/**
+ * A single headline figure.
+ *
+ * The number itself always stays in ink: colouring eight tiles across a
+ * dashboard turns a control panel into a traffic light and nothing stands out
+ * any more. Tone is carried by the icon chip and the supporting line, which is
+ * enough to find the one tile that matters without shouting.
+ */
 export function KpiCard({
   label,
   value,
   hint,
   tone = 'default',
   icon,
+  delay = 0,
 }: {
   label: string
   value: string | number
   hint?: string
-  tone?: 'default' | 'success' | 'warning' | 'danger' | 'info'
+  tone?: Tone
   icon?: React.ReactNode
+  /** Stagger offset when a row of tiles mounts together. */
+  delay?: number
 }) {
-  const toneClass = {
-    default: 'text-foreground',
-    success: 'text-[#0096c7] dark:text-[#90e0ef]',
-    warning: 'text-amber-600 dark:text-amber-400',
-    danger: 'text-red-600 dark:text-red-400',
-    info: 'text-[#0077b6] dark:text-[#48cae4]',
-  }[tone]
+  const chipClass: Record<Tone, string> = {
+    default: 'bg-muted text-muted-foreground',
+    success: 'bg-success-surface text-success',
+    warning: 'bg-warning-surface text-warning',
+    danger: 'bg-destructive-surface text-destructive',
+    info: 'bg-info-surface text-info',
+  }
+
+  const hintClass: Record<Tone, string> = {
+    default: 'text-muted-foreground',
+    success: 'text-muted-foreground',
+    warning: 'text-warning',
+    danger: 'text-destructive',
+    info: 'text-muted-foreground',
+  }
+
+  // A zero count is not a problem, whatever the tile's tone says.
+  const emphasised = tone !== 'default' && value !== 0 && value !== '0'
+
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-2">
+    <Reveal delay={delay}>
+      <Card className="fc-lift gap-0 py-0">
+        <CardContent className="flex items-start justify-between gap-3 p-4">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-            <p className={cn('fc-num mt-2 text-2xl font-semibold', toneClass)}>{value}</p>
-            {hint ? <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p> : null}
+            <p className="text-muted-foreground truncate text-[11px] font-semibold tracking-[0.07em] uppercase">
+              {label}
+            </p>
+            <p className="fc-num mt-2 text-[1.75rem] leading-none font-semibold tabular-nums">
+              {typeof value === 'number' ? <CountUp value={value} /> : value}
+            </p>
+            {hint ? (
+              <p className={cn('mt-1.5 truncate text-xs', emphasised ? hintClass[tone] : 'text-muted-foreground')}>
+                {hint}
+              </p>
+            ) : null}
           </div>
-          {icon ? <div className="text-muted-foreground/60">{icon}</div> : null}
-        </div>
-      </CardContent>
-    </Card>
+          {icon ? (
+            <div
+              className={cn(
+                'flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-[18px]',
+                emphasised ? chipClass[tone] : chipClass.default,
+              )}
+              aria-hidden
+            >
+              {icon}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </Reveal>
   )
 }
 
@@ -80,24 +143,42 @@ export function SectionCard({
   contentClassName?: string
 }) {
   return (
-    <Card className={className}>
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
-        <div className="space-y-1">
-          <CardTitle className="text-base">{title}</CardTitle>
+    <Card className={cn('gap-0 py-0', className)}>
+      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 border-b px-4 py-3.5">
+        <div className="min-w-0 space-y-0.5">
+          <CardTitle className="text-sm font-semibold">{title}</CardTitle>
           {description ? <CardDescription className="text-xs">{description}</CardDescription> : null}
         </div>
-        {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </CardHeader>
-      <CardContent className={cn('pt-0', contentClassName)}>{children}</CardContent>
+      <CardContent className={cn('px-4 py-4', contentClassName)}>{children}</CardContent>
     </Card>
   )
 }
 
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: React.ReactNode }) {
+export function EmptyState({
+  title,
+  description,
+  action,
+  icon,
+}: {
+  title: string
+  description?: string
+  action?: React.ReactNode
+  icon?: React.ReactNode
+}) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed px-6 py-10 text-center">
+    <div className="animate-fade-in flex flex-col items-center justify-center rounded-lg border border-dashed px-6 py-10 text-center">
+      {icon ? (
+        <div
+          className="bg-muted text-muted-foreground mb-3 flex size-10 items-center justify-center rounded-full [&_svg]:size-5"
+          aria-hidden
+        >
+          {icon}
+        </div>
+      ) : null}
       <p className="text-sm font-medium">{title}</p>
-      {description ? <p className="mt-1 max-w-sm text-xs text-muted-foreground">{description}</p> : null}
+      {description ? <p className="text-muted-foreground mt-1 max-w-sm text-xs">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   )
@@ -105,7 +186,7 @@ export function EmptyState({ title, description, action }: { title: string; desc
 
 export function LoadingState({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" role="status" aria-busy>
       {Array.from({ length: rows }).map((_, i) => (
         <Skeleton key={i} className="h-12 w-full" />
       ))}
@@ -113,12 +194,13 @@ export function LoadingState({ rows = 4 }: { rows?: number }) {
   )
 }
 
-export function TableSkeleton() {
+export function TableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" role="status" aria-busy>
       <Skeleton className="h-9 w-full" />
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Skeleton key={i} className="h-11 w-full" />
+      {Array.from({ length: rows }).map((_, i) => (
+        // Rows taper off so the block reads as "more below", not as a wall.
+        <Skeleton key={i} className="h-11 w-full" style={{ opacity: 1 - i * 0.12 }} />
       ))}
     </div>
   )
@@ -131,7 +213,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  cancelLabel,
   destructive,
   loading,
   onConfirm,
@@ -148,6 +230,8 @@ export function ConfirmDialog({
   onConfirm: () => void
   children?: React.ReactNode
 }) {
+  const t = useT()
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -158,7 +242,7 @@ export function ConfirmDialog({
         {children ? <div className="py-1">{children}</div> : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-            {cancelLabel}
+            {cancelLabel ?? t('common.cancel')}
           </Button>
           <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm} disabled={loading}>
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}

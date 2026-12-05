@@ -1,7 +1,7 @@
 // ============================================================================
 // FlowControl — Application entry (single user-visible route: "/")
 //
-// Bootstraps the session, then renders the login screen or the application
+// Bootstraps the session, then renders the sign-in screen or the application
 // shell with the active view. All data flows through the authenticated API.
 // ============================================================================
 
@@ -24,7 +24,7 @@ import { AuditView } from '@/components/flowcontrol/audit-view'
 import { AnalyticsView } from '@/components/flowcontrol/analytics-view'
 import { ReportsView } from '@/components/flowcontrol/reports-view'
 import { AdminView } from '@/components/flowcontrol/admin-view'
-import { Workflow, Loader2 } from 'lucide-react'
+import { Workflow } from 'lucide-react'
 
 const VIEWS: Record<ViewKey, React.ComponentType> = {
   dashboard: DashboardView,
@@ -64,12 +64,22 @@ export default function FlowControlApp() {
 
   if (bootstrapping) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background" role="status" aria-label="Loading FlowControl">
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <Workflow className="h-6 w-6" />
+      <div
+        className="bg-background flex min-h-screen flex-col items-center justify-center gap-4"
+        role="status"
+        aria-label="FlowControl"
+      >
+        <div className="animate-scale-in bg-primary text-primary-foreground flex size-12 items-center justify-center rounded-xl">
+          <Workflow className="size-6" />
         </div>
-        <p className="text-sm font-medium">FlowControl</p>
-        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
+        <div className="animate-fade-in text-center">
+          <p className="text-sm font-semibold">FlowControl</p>
+          {/* An indeterminate track rather than a spinner: the session check is
+              a single request, and a spinner next to a logo reads as a stall. */}
+          <div className="bg-muted mx-auto mt-2.5 h-0.5 w-28 overflow-hidden rounded-full">
+            <div className="bg-primary/70 h-full w-1/3 animate-[fc-sweep_1.1s_var(--fc-ease)_infinite]" />
+          </div>
+        </div>
       </div>
     )
   }

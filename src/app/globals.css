@@ -1,183 +1,431 @@
+/* ==========================================================================
+   FlowControl — Design system
+   --------------------------------------------------------------------------
+   One accent hue, neutral surfaces, hairline borders. The palette is built
+   for dense financial tables read for long stretches: the page recedes, the
+   figures carry the contrast.
+
+   Typefaces are self-hosted and wired up in src/app/layout.tsx through
+   next/font/local, which exposes --font-sans and --font-mono. Nothing here
+   reaches out to a third-party CDN.
+   ========================================================================== */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@font-face {
-  font-family: "GT Walsheim Pro";
-  src: url("https://www.grantthornton.ma/dist/fonts/gt-walsheim-pro-light/gt-walsheim-pro-light.woff2") format("woff2");
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "GT Walsheim Pro";
-  src: url("https://www.grantthornton.ma/dist/fonts/gt-walsheim-pro-regular/gt-walsheim-pro-regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "GT Walsheim Pro";
-  src: url("https://www.grantthornton.ma/dist/fonts/gt-walsheim-pro-medium/gt-walsheim-pro-medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "GT Walsheim Pro";
-  src: url("https://www.grantthornton.ma/dist/fonts/gt-walsheim-pro-bold/gt-walsheim-pro-bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "GT Walsheim Pro";
-  src: url("https://www.grantthornton.ma/dist/fonts/gt-walsheim-pro-black/gt-walsheim-pro-black.woff2") format("woff2");
-  font-weight: 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 @custom-variant dark (&:is(.dark *));
+
+/* ---------------------------------------------------------------- tokens -- */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "GT Walsheim Pro", Arial, sans-serif;
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
+
+  --font-sans: var(--font-inter), var(--font-inter-ext), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Status colours. Used by StatusBadge and the KPI tiles so no component
+     has to carry a hard-coded hex value. */
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-surface: var(--warning-surface);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-surface: var(--info-surface);
+  --color-destructive-surface: var(--destructive-surface);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* Motion. Durations stay short — this is a tool people use all day, and
+     an animation you notice twice is an animation you resent by lunchtime. */
+  --animate-fade-in: fc-fade-in var(--fc-dur) var(--fc-ease) both;
+  --animate-fade-up: fc-fade-up var(--fc-dur-slow) var(--fc-ease) both;
+  --animate-scale-in: fc-scale-in var(--fc-dur) var(--fc-ease-spring) both;
+  --animate-shimmer: fc-shimmer 1.6s linear infinite;
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: #caf0f8;
-  --foreground: #03045e;
+  --radius: 0.5rem;
+
+  --fc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fc-ease-spring: cubic-bezier(0.34, 1.26, 0.64, 1);
+  --fc-dur-fast: 130ms;
+  --fc-dur: 200ms;
+  --fc-dur-slow: 380ms;
+
+  --background: #f4f6f8;
+  --foreground: #0f1724;
   --card: #ffffff;
-  --card-foreground: #03045e;
+  --card-foreground: #0f1724;
   --popover: #ffffff;
-  --popover-foreground: #03045e;
-  --primary: #0077b6;
+  --popover-foreground: #0f1724;
+
+  --primary: #11314f;
   --primary-foreground: #ffffff;
-  --secondary: #ade8f4;
-  --secondary-foreground: #03045e;
-  --muted: #e9f9fc;
-  --muted-foreground: #023e8a;
-  --accent: #90e0ef;
-  --accent-foreground: #03045e;
+  --secondary: #e6eaf0;
+  --secondary-foreground: #1b2838;
+  --muted: #eceff4;
+  --muted-foreground: #596679;
+  --accent: #e7eef9;
+  --accent-foreground: #11314f;
+
+  --border: #e0e5ec;
+  --input: #d5dce5;
+  --ring: #2f6bd4;
+
   --destructive: #b42318;
-  --border: #90e0ef;
-  --input: #90e0ef;
-  --ring: #00b4d8;
-  --chart-1: #0077b6;
-  --chart-2: #00b4d8;
-  --chart-3: #0096c7;
-  --chart-4: #48cae4;
-  --chart-5: #023e8a;
-  --sidebar: #03045e;
-  --sidebar-foreground: #caf0f8;
-  --sidebar-primary: #48cae4;
-  --sidebar-primary-foreground: #03045e;
-  --sidebar-accent: #023e8a;
-  --sidebar-accent-foreground: #caf0f8;
-  --sidebar-border: #023e8a;
-  --sidebar-ring: #48cae4;
+  --destructive-foreground: #ffffff;
+  --destructive-surface: #fdf1f0;
+  --success: #0f7b58;
+  --success-foreground: #ffffff;
+  --success-surface: #eef8f4;
+  --warning: #9a6710;
+  --warning-foreground: #ffffff;
+  --warning-surface: #fdf6e8;
+  --info: #2f6bd4;
+  --info-foreground: #ffffff;
+  --info-surface: #eaf1fc;
+
+  --chart-1: #2f6bd4;
+  --chart-2: #0f7b58;
+  --chart-3: #c2871a;
+  --chart-4: #7a59cf;
+  --chart-5: #11314f;
+
+  /* The rail stays dark in both themes. It anchors the layout and keeps the
+     reading surface to the right of it unambiguous. */
+  --sidebar: #0d1420;
+  --sidebar-foreground: #c3cedd;
+  --sidebar-primary: #6fa5ff;
+  --sidebar-primary-foreground: #0d1420;
+  --sidebar-accent: #19232f;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1d2735;
+  --sidebar-ring: #6fa5ff;
 }
 
 .dark {
-  --background: #03045e;
-  --foreground: #caf0f8;
-  --card: #023e8a;
-  --card-foreground: #caf0f8;
-  --popover: #023e8a;
-  --popover-foreground: #caf0f8;
-  --primary: #48cae4;
-  --primary-foreground: #03045e;
-  --secondary: #0077b6;
-  --secondary-foreground: #caf0f8;
-  --muted: #023e8a;
-  --muted-foreground: #ade8f4;
-  --accent: #0077b6;
-  --accent-foreground: #caf0f8;
-  --destructive: #ff8a80;
-  --border: #0077b6;
-  --input: #0077b6;
-  --ring: #48cae4;
-  --chart-1: #48cae4;
-  --chart-2: #00b4d8;
-  --chart-3: #90e0ef;
-  --chart-4: #0096c7;
-  --chart-5: #ade8f4;
-  --sidebar: #03045e;
-  --sidebar-foreground: #caf0f8;
-  --sidebar-primary: #48cae4;
-  --sidebar-primary-foreground: #03045e;
-  --sidebar-accent: #023e8a;
-  --sidebar-accent-foreground: #caf0f8;
-  --sidebar-border: #023e8a;
-  --sidebar-ring: #48cae4;
+  --background: #0a0d12;
+  --foreground: #e5e9ef;
+  --card: #12161d;
+  --card-foreground: #e5e9ef;
+  --popover: #161b23;
+  --popover-foreground: #e5e9ef;
+
+  --primary: #4d8df0;
+  --primary-foreground: #06111f;
+  --secondary: #1d242e;
+  --secondary-foreground: #e5e9ef;
+  --muted: #191f28;
+  --muted-foreground: #909cad;
+  --accent: #1b2431;
+  --accent-foreground: #e5e9ef;
+
+  --border: #222937;
+  --input: #2a3240;
+  --ring: #4d8df0;
+
+  --destructive: #f0655b;
+  --destructive-foreground: #1a0a08;
+  --destructive-surface: #261311;
+  --success: #34b488;
+  --success-foreground: #04150f;
+  --success-surface: #0e2420;
+  --warning: #d9a441;
+  --warning-foreground: #1a1203;
+  --warning-surface: #241c0c;
+  --info: #5e9cf5;
+  --info-foreground: #06111f;
+  --info-surface: #11203a;
+
+  --chart-1: #5e9cf5;
+  --chart-2: #34b488;
+  --chart-3: #d9a441;
+  --chart-4: #a98af0;
+  --chart-5: #8fb4e8;
 }
+
+/* ------------------------------------------------------------------ base -- */
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Inter's contextual alternates round off the lowercase l/i pairs that
+       otherwise muddle French words like "délégations" at small sizes. */
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Headings read tighter than body copy at the same size. Without this the
+     dashboard titles drift apart and the page loses its spine. */
+  h1, h2, h3, h4 {
+    letter-spacing: -0.013em;
+    text-wrap: balance;
+  }
+
+  /* Amounts, counts, references and hashes must line up column to column. */
+  th, td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--ring) 24%, transparent);
   }
 }
 
-/* Scrollbar styling for dense data lists */
+/* ------------------------------------------------------------- keyframes -- */
+
+@keyframes fc-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes fc-fade-up {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes fc-scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes fc-shimmer {
+  from { background-position: -160% 0; }
+  to   { background-position: 160% 0; }
+}
+
+@keyframes fc-bar-grow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+@keyframes fc-halo {
+  0%        { opacity: 0.55; transform: scale(1); }
+  70%, 100% { opacity: 0;    transform: scale(2.1); }
+}
+
+@keyframes fc-sweep {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(300%); }
+}
+
+/* ------------------------------------------------------------ utilities -- */
+
+/* Entrance used by <Reveal>. The delay is driven by --fc-d so a parent can
+   stagger an arbitrary number of children without a class per index. */
+.fc-reveal {
+  animation: fc-fade-up var(--fc-dur-slow) var(--fc-ease) both;
+  animation-delay: var(--fc-d, 0ms);
+}
+
+.fc-reveal-fade {
+  animation: fc-fade-in var(--fc-dur-slow) var(--fc-ease) both;
+  animation-delay: var(--fc-d, 0ms);
+}
+
+/* Each view mounts with this, keyed on the active route, so moving around
+   the app has a direction instead of a hard cut. */
+.fc-view {
+  animation: fc-fade-up 300ms var(--fc-ease) both;
+}
+
+/* Loading placeholder: a sweep reads as "fetching", a pulse reads as broken. */
+.fc-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--muted);
+}
+.fc-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--foreground) 7%, transparent),
+    transparent
+  );
+  animation: fc-sweep 1.5s var(--fc-ease) infinite;
+}
+
+/* Chart and progress bars grow from their origin on first paint. */
+.fc-bar {
+  transform-origin: left center;
+  animation: fc-bar-grow 620ms var(--fc-ease) both;
+  animation-delay: var(--fc-d, 0ms);
+}
+
+/* Attention halo behind an unread or overdue marker. */
+.fc-halo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: fc-halo 2.2s var(--fc-ease) infinite;
+  pointer-events: none;
+}
+
+/* Clickable table/list rows. The border reveal costs nothing and tells you
+   where the pointer is in a table of forty near-identical lines. */
+.fc-row {
+  position: relative;
+  transition:
+    background-color var(--fc-dur-fast) var(--fc-ease),
+    border-color var(--fc-dur-fast) var(--fc-ease),
+    transform var(--fc-dur-fast) var(--fc-ease);
+}
+.fc-row::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--ring);
+  border-radius: 2px;
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform var(--fc-dur) var(--fc-ease);
+}
+.fc-row:hover::before,
+.fc-row:focus-visible::before {
+  transform: scaleY(1);
+}
+.fc-row:active {
+  transform: translateY(1px);
+}
+
+/* Cards that are themselves a link or a button. */
+.fc-lift {
+  transition:
+    box-shadow var(--fc-dur) var(--fc-ease),
+    border-color var(--fc-dur) var(--fc-ease),
+    transform var(--fc-dur) var(--fc-ease);
+}
+.fc-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px -16px color-mix(in oklab, var(--foreground) 32%, transparent);
+}
+
+/* Tabular figures, opt-in for places outside a table. */
+.fc-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hashes, references, SQL snippets. */
+.fc-mono {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+/* Dense scroll areas. Neutral, and only visible once there is something to
+   scroll. */
+.fc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 38%, transparent) transparent;
+}
 .fc-scroll::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 .fc-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .fc-scroll::-webkit-scrollbar-thumb {
-  background: #48cae4;
-  border-radius: 4px;
+  background: color-mix(in oklab, var(--muted-foreground) 30%, transparent);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
 }
 .fc-scroll::-webkit-scrollbar-thumb:hover {
-  background: #00b4d8;
+  background: color-mix(in oklab, var(--muted-foreground) 52%, transparent);
+  background-clip: content-box;
 }
 
-/* Tabular numbers for financial figures */
-.fc-num {
-  font-variant-numeric: tabular-nums;
+/* Hairline grid for the dark rail, so the logo block reads as a header. */
+.fc-rail-divider {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--sidebar-border) 12%,
+    var(--sidebar-border) 88%,
+    transparent
+  );
+  height: 1px;
+}
+
+/* --------------------------------------------------------- accessibility -- */
+
+/* Everything above is decoration. Someone who has asked their system to stop
+   moving things gets the same interface, still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .fc-lift:hover,
+  .fc-row:active {
+    transform: none;
+  }
+  .fc-skeleton::after {
+    display: none;
+  }
+}
+
+@media print {
+  .fc-no-print { display: none !important; }
+  body { background: #fff; }
 }

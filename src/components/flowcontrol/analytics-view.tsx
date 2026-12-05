@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bar, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from '@/lib/client/api'
-import { useLanguage } from '@/lib/client/language'
+import { useI18n } from '@/lib/client/language'
 import { useFlowControlStore } from '@/lib/client/store'
 import { formatAmount, formatDate, shortHash } from '@/lib/client/format'
 import type { AnalyticsDTO } from '@/types/flowcontrol'
@@ -36,8 +36,8 @@ const SEVERITY_RULE: Record<string, string> = {
 }
 
 export function AnalyticsView() {
-  const { language } = useLanguage()
-  const fr = language === 'fr'
+  const { locale } = useI18n()
+  const fr = locale === 'fr'
   const t = (en: string, frText: string) => (fr ? frText : en)
   const openDocument = useFlowControlStore((s) => s.openDocument)
   const [run, setRun] = useState<AnalyticsDTO | null>(null)
